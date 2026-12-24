@@ -4,17 +4,31 @@ import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { api, extractErrorMessage } from '../api/client';
 import type { ApiResponse, Product } from '../types';
 import { ProductCard } from '../components/ProductCard';
-import { LoadingSpinner } from '../components/LoadingSpinner';
+import { ProductGridSkeleton } from '../components/Skeletons';
 
 export const ProductsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [category, setCategory] = useState(searchParams.get('category') || '');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [sort, setSort] = useState('createdAt:desc');
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const urlSearch = searchParams.get('search') || '';
+  const urlCategory = searchParams.get('category') || '';
+
+  useEffect(() => {
+    setSearch(urlSearch);
+  }, [urlSearch]);
+
+  useEffect(() => {
+    setCategory(urlCategory);
+  }, [urlCategory]);
 
   useEffect(() => {
     void api
@@ -28,6 +42,9 @@ export const ProductsPage: React.FC = () => {
     const params = new URLSearchParams();
     if (search.trim()) params.set('search', search.trim());
     if (category) params.set('category', category);
+    if (minPrice.trim()) params.set('minPrice', minPrice.trim());
+    if (maxPrice.trim()) params.set('maxPrice', maxPrice.trim());
+    if (inStockOnly) params.set('inStockOnly', 'true');
     params.set('sortBy', sortBy);
     params.set('sortDir', sortDir);
 
@@ -45,7 +62,7 @@ export const ProductsPage: React.FC = () => {
     }, 180);
 
     return () => window.clearTimeout(timer);
-  }, [search, category, sort]);
+  }, [search, category, minPrice, maxPrice, inStockOnly, sort]);
 
   const selectCategory = (cat: string) => {
     setCategory(cat);
@@ -105,7 +122,7 @@ export const ProductsPage: React.FC = () => {
       </div>
 
       {/* Category Chips */}
-      <div className="mb-8 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => selectCategory('')}
@@ -133,8 +150,58 @@ export const ProductsPage: React.FC = () => {
         ))}
       </div>
 
+      {/* Price & Stock Filter Row */}
+      <div className="mb-8 flex flex-wrap items-center gap-3 rounded-2xl border border-border-subtle bg-surface/60 px-4 py-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Filters</span>
+        <input
+          type="number"
+          min="0"
+          step="1"
+          value={minPrice}
+          onChange={(e) => setMinPrice(e.target.value)}
+          placeholder="Min $"
+          className="cs-input w-28 py-2 text-xs"
+          aria-label="Minimum price"
+        />
+        <span className="text-slate-500">–</span>
+        <input
+          type="number"
+          min="0"
+          step="1"
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(e.target.value)}
+          placeholder="Max $"
+          className="cs-input w-28 py-2 text-xs"
+          aria-label="Maximum price"
+        />
+        <label className="ml-2 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-300">
+          <input
+            type="checkbox"
+            checked={inStockOnly}
+            onChange={(e) => setInStockOnly(e.target.checked)}
+            className="h-4 w-4 rounded border-border-subtle bg-input-bg accent-gold"
+          />
+          In stock only
+        </label>
+        {(search || category || minPrice || maxPrice || inStockOnly) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              selectCategory('');
+              setMinPrice('');
+              setMaxPrice('');
+              setInStockOnly(false);
+            }}
+            className="ml-auto text-xs font-semibold text-gold hover:underline"
+          >
+            Clear all
+          </button>
+        )}
+      </div>
+
       {loading ? (
-        <LoadingSpinner label="Fetching products..." />
+        <ProductGridSkeleton count={8} />
       ) : error ? (
         <div className="cs-card border-red-500/40 bg-red-500/5 px-6 py-12 text-center">
           <p className="font-semibold text-red-200">{error}</p>

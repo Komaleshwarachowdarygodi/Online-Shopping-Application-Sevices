@@ -55,7 +55,7 @@ export type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED';
 
-export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED';
+export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
 
 export type PaymentMethod = 'CARD' | 'UPI' | 'NET_BANKING' | 'COD';
 
@@ -73,6 +73,8 @@ export interface Order {
   orderNumber: string;
   userId: number;
   totalAmount: number;
+  couponCode: string | null;
+  discountAmount: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   shippingAddress: string;
@@ -80,6 +82,44 @@ export interface Order {
   items: OrderItem[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ProductReview {
+  id: number;
+  productId: number;
+  userId: number;
+  userName: string;
+  rating: number;
+  title: string | null;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReviewSummary {
+  averageRating: number;
+  totalReviews: number;
+  distribution: Record<string, number>;
+  reviews: ProductReview[];
+}
+
+export interface Coupon {
+  id: number;
+  code: string;
+  description: string | null;
+  discountType: 'PERCENTAGE' | 'FIXED';
+  discountValue: number;
+  minOrderAmount: number;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface CouponValidation {
+  code: string;
+  description: string | null;
+  subtotal: number;
+  discountAmount: number;
+  finalTotal: number;
 }
 
 export interface Payment {

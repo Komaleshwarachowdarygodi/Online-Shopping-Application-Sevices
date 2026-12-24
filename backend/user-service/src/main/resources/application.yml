@@ -5,9 +5,9 @@ spring:
   application:
     name: user-service
   datasource:
-    url: ${USER_DB_URL:jdbc:mysql://localhost:3306/userdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    url: ${USER_DB_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:shopping_app}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
@@ -27,7 +27,7 @@ eureka:
     register-with-eureka: ${EUREKA_CLIENT_ENABLED:true}
     fetch-registry: ${EUREKA_CLIENT_ENABLED:true}
   instance:
-    prefer-ip-address: ${EUREKA_PREFER_IP:true}
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
     hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
 
 security:

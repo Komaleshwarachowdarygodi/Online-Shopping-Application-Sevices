@@ -125,9 +125,34 @@ class PaymentControllerIntegrationTest {
                 .andExpect(status().isForbidden());
 
         // Customer can view own payment history
-        mockMvc.perform(get("/api/payments/my")
+        var listResult = mockMvc.perform(get("/api/payments/my")
                         .header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()", is(2)));
+                .andExpect(jsonPath("$.data.length()", is(2)))
+                .andReturn();
+
+        long successPaymentId = 0L;
+        for (var node : objectMapper.readTree(listResult.getResponse().getContentAsString()).get("data")) {
+            if ("SUCCESS".equals(node.get("status").asText())) {
+                successPaymentId = node.get("id").asLong();
+            }
+        }
+
+        // Single payment receipt check (owner allowed, other blocked)
+        mockMvc.perform(get("/api/payments/{id}", successPaymentId)
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status", is("SUCCESS")));
+        mockMvc.perform(get("/api/payments/{id}", successPaymentId)
+                        .header("Authorization", "Bearer " + otherUserToken))
+                .andExpect(status().isForbidden());
+
+        // Admin can refund SUCCESS payment and sync REFUNDED to order-service
+        String adminToken = generateToken("1", "ADMIN");
+        mockMvc.perform(post("/api/payments/{id}/refund", successPaymentId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status", is("REFUNDED")));
+        verify(orderClient).updatePaymentStatus(eq(55L), eq(new OrderPaymentStatusUpdateRequest(PaymentStatus.REFUNDED)));
     }
 }

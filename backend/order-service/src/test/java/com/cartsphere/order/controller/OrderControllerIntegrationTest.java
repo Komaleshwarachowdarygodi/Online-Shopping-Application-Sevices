@@ -137,12 +137,50 @@ class OrderControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.paymentStatus", is("SUCCESS")))
                 .andExpect(jsonPath("$.data.status", is("CONFIRMED")));
 
-        // Cancelling confirmed order releases stock
+        // Cancelling confirmed paid order sets REFUNDED and releases stock
         mockMvc.perform(post("/api/orders/{id}/cancel", orderId)
                         .header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status", is("CANCELLED")));
+                .andExpect(jsonPath("$.data.status", is("CANCELLED")))
+                .andExpect(jsonPath("$.data.paymentStatus", is("REFUNDED")));
 
-        verify(productClient).releaseStock(eq(1L), eq(new StockUpdateRequest(2)));
+        // Second cancel fails cleanly with 409 Conflict and does NOT double-release stock
+        mockMvc.perform(post("/api/orders/{id}/cancel", orderId)
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isConflict());
+
+        // Admin filter by status works
+        mockMvc.perform(get("/api/orders").param("status", "CANCELLED")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()", is(1)));
+
+        verify(productClient, org.mockito.Mockito.times(1)).releaseStock(eq(1L), eq(new StockUpdateRequest(2)));
+    }
+
+    @Test
+    void couponEndpoints_validateAndApplyDiscount() throws Exception {
+        String userToken = generateToken("10", "CUSTOMER");
+
+        // Public active coupons seeded automatically
+        mockMvc.perform(get("/api/orders/coupons/active"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()", is(3)));
+
+        // Validate WELCOME10 (10% off $200 = $20 off, final $180)
+        mockMvc.perform(post("/api/orders/validate-coupon")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"welcome10\",\"subtotal\":200.00}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.discountAmount", is(20.0)))
+                .andExpect(jsonPath("$.data.finalTotal", is(180.0)));
+
+        // SAVE20 requires min $100
+        mockMvc.perform(post("/api/orders/validate-coupon")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"SAVE20\",\"subtotal\":50.00}"))
+                .andExpect(status().isBadRequest());
     }
 }

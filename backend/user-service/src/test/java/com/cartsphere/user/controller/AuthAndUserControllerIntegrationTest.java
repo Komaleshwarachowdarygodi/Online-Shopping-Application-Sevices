@@ -157,5 +157,26 @@ class AuthAndUserControllerIntegrationTest {
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].role", is("ADMIN")));
+
+        // Admin search + delete another user + self-delete protection
+        User customer = userRepository.save(new User(
+                "Delete Me",
+                "deleteme@cartsphere.local",
+                passwordEncoder.encode("Pass#2026"),
+                null,
+                null,
+                Role.CUSTOMER
+        ));
+        mockMvc.perform(get("/api/users").param("search", "deleteme")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()", is(1)));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/users/{id}", customer.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        long adminId = userRepository.findByEmailIgnoreCase("admin@cartsphere.local").orElseThrow().getId();
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/users/{id}", adminId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
     }
 }

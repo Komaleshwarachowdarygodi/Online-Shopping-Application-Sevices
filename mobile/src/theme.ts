@@ -1,0 +1,33 @@
+export const COLORS = {
+  obsidian: '#12151B',
+  charcoal: '#161A20',
+  surface: '#1C2129',
+  surfaceElevated: '#222832',
+  border: '#2D3542',
+  inputBg: '#233142',
+  inputFocus: '#27384B',
+  gold: '#F5D51E',
+  goldHover: '#FACC15',
+  goldInk: '#111419',
+  white: '#FFFFFF',
+  text: '#F8FAFC',
+  muted: '#94A3B8',
+  subtle: '#64748B',
+  success: '#34D399',
+  successBg: 'rgba(16, 185, 129, 0.14)',
+  successBorder: 'rgba(52, 211, 153, 0.4)',
+  danger: '#FCA5A5',
+  dangerBg: 'rgba(239, 68, 68, 0.14)',
+  dangerBorder: 'rgba(248, 113, 113, 0.4)',
+  warning: '#FCD34D',
+  warningBg: 'rgba(245, 158, 11, 0.14)',
+  warningBorder: 'rgba(251, 191, 36, 0.4)',
+} as const;
+
+export const RADIUS = {
+  sm: 10,
+  md: 14,
+  lg: 18,
+  xl: 22,
+  pill: 999,
+} as const;

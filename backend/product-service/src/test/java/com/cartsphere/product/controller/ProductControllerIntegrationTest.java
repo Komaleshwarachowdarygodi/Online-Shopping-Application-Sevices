@@ -107,6 +107,15 @@ class ProductControllerIntegrationTest {
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].id", is(audioProduct.getId().intValue())));
 
+        mockMvc.perform(get("/api/products").param("minPrice", "130").param("maxPrice", "200"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].name", is("Nova Pro Headphones")));
+
+        mockMvc.perform(get("/api/products").param("inStockOnly", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(2)));
+
         mockMvc.perform(get("/api/products/categories"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", containsInAnyOrder("Audio", "Electronics")));
@@ -170,6 +179,64 @@ class ProductControllerIntegrationTest {
 
         mockMvc.perform(get("/api/products/{id}", audioProduct.getId()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminStockEndpoints_supportLowStockAndPatchStock() throws Exception {
+        String adminToken = generateToken("1", "ADMIN");
+        String customerToken = generateToken("10", "CUSTOMER");
+
+        // Customer blocked from low-stock
+        mockMvc.perform(get("/api/products/low-stock")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
+
+        // audioProduct has quantity=5, electronicsProduct has 12
+        mockMvc.perform(get("/api/products/low-stock").param("threshold", "5")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].id", is(audioProduct.getId().intValue())));
+
+        // PATCH stock sets quantity directly
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/products/{id}/stock", audioProduct.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":25}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.quantity", is(25)));
+    }
+
+    @Test
+    void reviewsEndpoints_supportPublicReadSubmitAndOwnerDelete() throws Exception {
+        String userToken = generateToken("10", "CUSTOMER");
+
+        // Unauthenticated cannot submit
+        mockMvc.perform(post("/api/products/{id}/reviews", audioProduct.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":5,\"title\":\"Awesome\",\"comment\":\"Crystal clear sound!\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // Customer submits review
+        var res = mockMvc.perform(post("/api/products/{id}/reviews", audioProduct.getId())
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":5,\"title\":\"Awesome\",\"comment\":\"Crystal clear sound!\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.rating", is(5)))
+                .andReturn();
+        long reviewId = objectMapper.readTree(res.getResponse().getContentAsString()).get("data").get("id").asLong();
+
+        // Public GET returns summary
+        mockMvc.perform(get("/api/products/{id}/reviews", audioProduct.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalReviews", is(1)))
+                .andExpect(jsonPath("$.data.averageRating", is(5.0)));
+
+        // Owner deletes review
+        mockMvc.perform(delete("/api/products/{id}/reviews/{reviewId}", audioProduct.getId(), reviewId)
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk());
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
@@ -28,25 +29,49 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> getProducts(String search, String category, String sortBy, String sortDir) {
-        Sort sort = buildSort(sortBy, sortDir);
-        String trimmedSearch = normalizeFilter(search);
-        String trimmedCategory = normalizeFilter(category);
-
-        List<Product> products;
-        if (trimmedSearch != null && trimmedCategory != null) {
-            products = productRepository.findByNameContainingIgnoreCaseAndCategoryIgnoreCase(
-                    trimmedSearch, trimmedCategory, sort
-            );
-        } else if (trimmedSearch != null) {
-            products = productRepository.findByNameContainingIgnoreCase(trimmedSearch, sort);
-        } else if (trimmedCategory != null) {
-            products = productRepository.findByCategoryIgnoreCase(trimmedCategory, sort);
-        } else {
-            products = productRepository.findAll(sort);
+    public List<ProductResponse> getProducts(
+            String search,
+            String category,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            boolean inStockOnly,
+            String sortBy,
+            String sortDir
+    ) {
+        if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
+            throw new IllegalArgumentException("minPrice cannot be greater than maxPrice");
         }
-
+        Sort sort = buildSort(sortBy, sortDir);
+        List<Product> products = productRepository.searchCatalog(
+                normalizeFilter(search),
+                normalizeFilter(category),
+                minPrice,
+                maxPrice,
+                inStockOnly,
+                sort
+        );
         return products.stream().map(ProductResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getLowStockProducts(int threshold) {
+        int safeThreshold = Math.max(0, threshold);
+        return productRepository.findByQuantityLessThanEqualOrderByQuantityAsc(safeThreshold)
+                .stream()
+                .map(ProductResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public ProductResponse updateStock(Long id, int newQuantity) {
+        if (newQuantity < 0) {
+            throw new IllegalArgumentException("Quantity cannot be negative");
+        }
+        int updated = productRepository.setStock(id, newQuantity, Instant.now());
+        if (updated == 0) {
+            throw new ResourceNotFoundException("Product not found with id: " + id);
+        }
+        return ProductResponse.from(findEntityById(id));
     }
 
     @Transactional(readOnly = true)

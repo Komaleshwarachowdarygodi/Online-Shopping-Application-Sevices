@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Loader2, Lock, MapPin } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2, Lock, MapPin, Tag, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { api, extractErrorMessage, formatCurrency } from '../api/client';
-import type { ApiResponse, Order } from '../types';
+import type { ApiResponse, Coupon, CouponValidation, Order } from '../types';
 
 export const CheckoutPage: React.FC = () => {
   const { user } = useAuth();
@@ -15,8 +15,20 @@ export const CheckoutPage: React.FC = () => {
 
   const [shippingAddress, setShippingAddress] = useState(user?.address || '');
   const [shippingPhone, setShippingPhone] = useState(user?.phone || '');
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponValidation | null>(null);
+  const [availableCoupons, setAvailableCoupons] = useState<Coupon[]>([]);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void api
+      .get<ApiResponse<Coupon[]>>('/api/orders/coupons/active')
+      .then((res) => setAvailableCoupons(res.data.data))
+      .catch(() => setAvailableCoupons([]));
+  }, []);
 
   if (items.length === 0) {
     return (
@@ -30,6 +42,29 @@ export const CheckoutPage: React.FC = () => {
     );
   }
 
+  const handleApplyCoupon = async (codeOverride?: string) => {
+    const code = (codeOverride ?? promoInput).trim();
+    if (!code) return;
+    setPromoInput(code.toUpperCase());
+    setCouponError(null);
+    setApplyingCoupon(true);
+    try {
+      const res = await api.post<ApiResponse<CouponValidation>>('/api/orders/validate-coupon', {
+        code,
+        subtotal,
+      });
+      setAppliedCoupon(res.data.data);
+      showToast(`Applied ${res.data.data.code} — saved ${formatCurrency(res.data.data.discountAmount)}!`, 'success');
+    } catch (err) {
+      setAppliedCoupon(null);
+      setCouponError(extractErrorMessage(err, 'Invalid promo code'));
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
+
+  const finalTotal = appliedCoupon ? appliedCoupon.finalTotal : subtotal;
+
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -42,6 +77,7 @@ export const CheckoutPage: React.FC = () => {
         })),
         shippingAddress: shippingAddress.trim(),
         shippingPhone: shippingPhone.trim(),
+        couponCode: appliedCoupon?.code || null,
       };
       const res = await api.post<ApiResponse<Order>>('/api/orders', payload);
       const order = res.data.data;
@@ -109,19 +145,21 @@ export const CheckoutPage: React.FC = () => {
 
           <div className="flex items-center gap-2 rounded-xl border border-border-subtle bg-charcoal/80 px-4 py-3 text-xs text-slate-400">
             <Lock className="h-4 w-4 shrink-0 text-gold" />
-            Placing this order atomically reserves inventory via Product Service before payment.
+            Placing this order atomically reserves inventory and validates any promo discount server-side.
           </div>
         </div>
 
         <aside className="lg:col-span-5">
           <div className="cs-card space-y-5 p-6">
             <h2 className="font-display text-lg font-bold text-white">Items ({items.length})</h2>
-            <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
+            <div className="max-h-60 space-y-3 overflow-y-auto pr-1">
               {items.map(({ product, quantity }) => (
                 <div key={product.id} className="flex items-center justify-between gap-3 text-sm">
                   <div className="min-w-0">
                     <p className="truncate font-medium text-slate-100">{product.name}</p>
-                    <p className="text-xs text-slate-400">Qty {quantity} &times; {formatCurrency(product.price)}</p>
+                    <p className="text-xs text-slate-400">
+                      Qty {quantity} &times; {formatCurrency(product.price)}
+                    </p>
                   </div>
                   <span className="shrink-0 font-semibold tabular-nums text-white">
                     {formatCurrency(product.price * quantity)}
@@ -129,17 +167,99 @@ export const CheckoutPage: React.FC = () => {
                 </div>
               ))}
             </div>
-            <div className="border-t border-border-subtle pt-4 flex justify-between font-bold text-white">
-              <span>Order Total</span>
-              <span className="font-display text-xl tabular-nums text-gold">{formatCurrency(subtotal)}</span>
+
+            {/* Promo Code Box */}
+            <div className="space-y-2.5 border-t border-border-subtle pt-4">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+                <Tag className="h-3.5 w-3.5 text-gold" /> Promo Code
+              </div>
+              {appliedCoupon ? (
+                <div className="flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>
+                      <strong>{appliedCoupon.code}</strong> applied (-{formatCurrency(appliedCoupon.discountAmount)})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedCoupon(null);
+                      setPromoInput('');
+                    }}
+                    className="text-emerald-200 hover:text-white"
+                    aria-label="Remove promo code"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={promoInput}
+                    onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                    placeholder="Enter code (e.g. WELCOME10)"
+                    className="cs-input py-2.5 text-xs uppercase"
+                  />
+                  <button
+                    type="button"
+                    disabled={applyingCoupon || !promoInput.trim()}
+                    onClick={() => void handleApplyCoupon()}
+                    className="cs-btn-secondary shrink-0 py-2.5 px-4 text-xs"
+                  >
+                    {applyingCoupon ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Apply'}
+                  </button>
+                </div>
+              )}
+              {couponError && <p className="text-[11px] font-medium text-red-300">{couponError}</p>}
+              {!appliedCoupon && availableCoupons.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {availableCoupons.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => void handleApplyCoupon(c.code)}
+                      className="rounded-full border border-dashed border-gold/40 bg-gold/5 px-2.5 py-1 text-[10px] font-bold text-gold transition hover:bg-gold/15"
+                      title={c.description || ''}
+                    >
+                      {c.code}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+
+            <div className="space-y-2 border-t border-border-subtle pt-4 text-sm">
+              <div className="flex justify-between text-slate-400">
+                <span>Subtotal</span>
+                <span className="tabular-nums">{formatCurrency(subtotal)}</span>
+              </div>
+              {appliedCoupon && (
+                <div className="flex justify-between text-emerald-300">
+                  <span>Discount ({appliedCoupon.code})</span>
+                  <span className="tabular-nums">-{formatCurrency(appliedCoupon.discountAmount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-slate-400">
+                <span>Shipping</span>
+                <span className="font-medium text-emerald-300">Free</span>
+              </div>
+              <div className="flex justify-between border-t border-border-subtle/70 pt-3 font-bold text-white">
+                <span>Order Total</span>
+                <span className="font-display text-xl tabular-nums text-gold">
+                  {formatCurrency(finalTotal)}
+                </span>
+              </div>
+            </div>
+
             <button type="submit" disabled={submitting} className="cs-btn-primary w-full py-3.5">
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" /> Reserving stock &amp; placing order...
                 </>
               ) : (
-                'Place Order & Continue to Payment'
+                `Place Order (${formatCurrency(finalTotal)})`
               )}
             </button>
           </div>

@@ -11,12 +11,14 @@ const STATUSES: OrderStatus[] = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED'
 export const AdminOrdersPage: React.FC = () => {
   const { showToast } = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'ALL'>('ALL');
   const [loading, setLoading] = useState(true);
 
-  const loadOrders = async () => {
+  const loadOrders = async (filter: OrderStatus | 'ALL' = statusFilter) => {
     setLoading(true);
     try {
-      const res = await api.get<ApiResponse<Order[]>>('/api/orders');
+      const qs = filter === 'ALL' ? '' : `?status=${filter}`;
+      const res = await api.get<ApiResponse<Order[]>>(`/api/orders${qs}`);
       setOrders(res.data.data);
     } catch (err) {
       showToast(extractErrorMessage(err, 'Failed to load orders'), 'error');
@@ -26,8 +28,8 @@ export const AdminOrdersPage: React.FC = () => {
   };
 
   useEffect(() => {
-    void loadOrders();
-  }, []);
+    void loadOrders(statusFilter);
+  }, [statusFilter]);
 
   const handleStatusChange = async (orderId: number, status: OrderStatus) => {
     try {
@@ -41,6 +43,22 @@ export const AdminOrdersPage: React.FC = () => {
 
   return (
     <AdminLayout title="Order Management" subtitle="Monitor fulfillment and update customer order statuses.">
+      <div className="flex flex-wrap gap-2">
+        {(['ALL', ...STATUSES] as const).map((s) => (
+          <button
+            key={s}
+            type="button"
+            onClick={() => setStatusFilter(s)}
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+              statusFilter === s
+                ? 'border-gold bg-gold text-gold-ink'
+                : 'border-border-subtle bg-surface text-slate-300 hover:border-slate-500'
+            }`}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
       {loading ? (
         <LoadingSpinner label="Loading orders..." />
       ) : orders.length === 0 ? (

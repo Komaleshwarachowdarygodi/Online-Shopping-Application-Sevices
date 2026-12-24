@@ -90,6 +90,36 @@ public class PaymentService {
     }
 
     @Transactional(readOnly = true)
+    public PaymentResponse getPaymentById(Long userId, boolean isAdmin, Long paymentId) {
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found with id: " + paymentId));
+        if (!isAdmin && !payment.getUserId().equals(userId)) {
+            throw new AccessDeniedException("You do not have permission to view this payment");
+        }
+        return PaymentResponse.from(payment);
+    }
+
+    public PaymentResponse refundPayment(Long paymentId) {
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found with id: " + paymentId));
+        if (payment.getStatus() == PaymentStatus.REFUNDED) {
+            throw new InvalidPaymentStateException("This payment has already been refunded");
+        }
+        if (payment.getStatus() != PaymentStatus.SUCCESS) {
+            throw new InvalidPaymentStateException("Only SUCCESS payments can be refunded");
+        }
+        payment.setStatus(PaymentStatus.REFUNDED);
+        Payment saved = paymentRepository.save(payment);
+        try {
+            orderClient.updatePaymentStatus(saved.getOrderId(), new OrderPaymentStatusUpdateRequest(PaymentStatus.REFUNDED));
+        } catch (FeignException ex) {
+            log.error("Failed to sync REFUNDED status for order {}: status={}", saved.getOrderId(), ex.status());
+            throw new ExternalServiceException("Payment refunded locally, but order sync failed. Please retry.");
+        }
+        return PaymentResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
     public List<PaymentResponse> getAllPayments() {
         return paymentRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
                 .stream()

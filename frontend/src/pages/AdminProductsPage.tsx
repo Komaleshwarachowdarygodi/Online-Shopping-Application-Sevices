@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Loader2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { api, extractErrorMessage, formatCurrency } from '../api/client';
 import type { ApiResponse, Product, ProductPayload } from '../types';
 import { AdminLayout } from '../components/AdminLayout';
@@ -18,6 +18,7 @@ const EMPTY_FORM: ProductPayload = {
 export const AdminProductsPage: React.FC = () => {
   const { showToast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -90,9 +91,35 @@ export const AdminProductsPage: React.FC = () => {
     }
   };
 
+  const handleQuickRestock = async (product: Product, delta: number) => {
+    try {
+      await api.patch(`/api/products/${product.id}/stock`, { quantity: product.quantity + delta });
+      showToast(`${product.name} stock set to ${product.quantity + delta}`, 'success');
+      await loadProducts();
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'Stock update failed'), 'error');
+    }
+  };
+
+  const filteredProducts = products.filter(
+    (p) =>
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      p.category.toLowerCase().includes(search.toLowerCase())
+  );
+
   return (
     <AdminLayout title="Product Inventory" subtitle="Create, edit, restock, and remove catalog products.">
-      <div className="flex justify-end">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full max-w-xs">
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filter by name or category..."
+            className="cs-input pl-10"
+          />
+        </div>
         <button type="button" onClick={openCreate} className="cs-btn-primary">
           <Plus className="h-4 w-4" /> Add Product
         </button>
@@ -114,7 +141,7 @@ export const AdminProductsPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle">
-                {products.map((product) => (
+                {filteredProducts.map((product) => (
                   <tr key={product.id} className="hover:bg-surface-elevated/40">
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
@@ -140,7 +167,15 @@ export const AdminProductsPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-right">
-                      <div className="inline-flex gap-2">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleQuickRestock(product, 10)}
+                          className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/20"
+                          title="Add 10 units"
+                        >
+                          +10
+                        </button>
                         <button
                           type="button"
                           onClick={() => openEdit(product)}

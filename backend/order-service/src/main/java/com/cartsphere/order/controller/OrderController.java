@@ -4,6 +4,7 @@ import com.cartsphere.order.dto.ApiResponse;
 import com.cartsphere.order.dto.CreateOrderRequest;
 import com.cartsphere.order.dto.OrderResponse;
 import com.cartsphere.order.dto.OrderStatusUpdateRequest;
+import com.cartsphere.order.entity.OrderStatus;
 import com.cartsphere.order.service.OrderService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -46,8 +48,10 @@ public class OrderController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<OrderResponse>>> getAllOrders() {
-        return ResponseEntity.ok(ApiResponse.ok("All orders retrieved successfully", orderService.getAllOrders()));
+    public ResponseEntity<ApiResponse<List<OrderResponse>>> getAllOrders(
+            @RequestParam(required = false) OrderStatus status
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("All orders retrieved successfully", orderService.getAllOrders(status)));
     }
 
     @GetMapping("/{id}")

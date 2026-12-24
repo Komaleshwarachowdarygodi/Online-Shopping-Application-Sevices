@@ -26,11 +26,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -38,12 +42,25 @@ public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
+    private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED_TRANSITIONS = new EnumMap<>(OrderStatus.class);
+
+    static {
+        ALLOWED_TRANSITIONS.put(OrderStatus.PENDING, EnumSet.of(OrderStatus.CONFIRMED, OrderStatus.PROCESSING, OrderStatus.CANCELLED));
+        ALLOWED_TRANSITIONS.put(OrderStatus.CONFIRMED, EnumSet.of(OrderStatus.PROCESSING, OrderStatus.SHIPPED, OrderStatus.CANCELLED));
+        ALLOWED_TRANSITIONS.put(OrderStatus.PROCESSING, EnumSet.of(OrderStatus.SHIPPED, OrderStatus.CANCELLED));
+        ALLOWED_TRANSITIONS.put(OrderStatus.SHIPPED, EnumSet.of(OrderStatus.DELIVERED));
+        ALLOWED_TRANSITIONS.put(OrderStatus.DELIVERED, EnumSet.noneOf(OrderStatus.class));
+        ALLOWED_TRANSITIONS.put(OrderStatus.CANCELLED, EnumSet.noneOf(OrderStatus.class));
+    }
+
     private final OrderRepository orderRepository;
     private final ProductClient productClient;
+    private final CouponService couponService;
 
-    public OrderService(OrderRepository orderRepository, ProductClient productClient) {
+    public OrderService(OrderRepository orderRepository, ProductClient productClient, CouponService couponService) {
         this.orderRepository = orderRepository;
         this.productClient = productClient;
+        this.couponService = couponService;
     }
 
     public OrderResponse placeOrder(Long userId, CreateOrderRequest request) {
@@ -79,7 +96,16 @@ public class OrderService {
                 totalAmount = totalAmount.add(lineTotal);
             }
 
-            order.setTotalAmount(totalAmount);
+            if (request.couponCode() != null && !request.couponCode().isBlank()) {
+                var discountResult = couponService.validateAndCalculate(request.couponCode(), totalAmount);
+                order.setCouponCode(discountResult.code());
+                order.setDiscountAmount(discountResult.discountAmount());
+                order.setTotalAmount(discountResult.finalTotal());
+            } else {
+                order.setCouponCode(null);
+                order.setDiscountAmount(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+                order.setTotalAmount(totalAmount);
+            }
             Order saved = orderRepository.save(order);
             return OrderResponse.from(saved);
         } catch (RuntimeException ex) {
@@ -97,11 +123,11 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrderResponse> getAllOrders() {
-        return orderRepository.findAllBy(Sort.by(Sort.Direction.DESC, "createdAt"))
-                .stream()
-                .map(OrderResponse::from)
-                .toList();
+    public List<OrderResponse> getAllOrders(OrderStatus status) {
+        List<Order> orders = status != null
+                ? orderRepository.findByStatusOrderByCreatedAtDesc(status)
+                : orderRepository.findAllBy(Sort.by(Sort.Direction.DESC, "createdAt"));
+        return orders.stream().map(OrderResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
@@ -123,50 +149,69 @@ public class OrderService {
         if (!isAdmin && !order.getUserId().equals(userId)) {
             throw new AccessDeniedException("You do not have permission to cancel this order");
         }
-        if (order.getStatus() == OrderStatus.CANCELLED) {
+        OrderStatus current = order.getStatus();
+        if (current == OrderStatus.CANCELLED) {
             throw new InvalidOrderStateException("Order is already cancelled");
         }
-        if (order.getStatus() == OrderStatus.SHIPPED || order.getStatus() == OrderStatus.DELIVERED) {
+        if (current == OrderStatus.SHIPPED || current == OrderStatus.DELIVERED) {
             throw new InvalidOrderStateException("Orders that have shipped or been delivered cannot be cancelled");
         }
 
-        order.setStatus(OrderStatus.CANCELLED);
-        Order saved = orderRepository.save(order);
+        // Atomic CAS transition prevents double stock release under concurrent requests
+        int updated = orderRepository.compareAndSwapStatus(orderId, current, OrderStatus.CANCELLED, Instant.now());
+        if (updated == 0) {
+            throw new InvalidOrderStateException("Order state changed concurrently. Please refresh and try again.");
+        }
 
-        List<ReservedStock> toRelease = saved.getItems().stream()
+        Order refreshed = findOrderWithItems(orderId);
+        if (refreshed.getPaymentStatus() == PaymentStatus.SUCCESS) {
+            refreshed.setPaymentStatus(PaymentStatus.REFUNDED);
+            refreshed = orderRepository.save(refreshed);
+        }
+
+        List<ReservedStock> toRelease = refreshed.getItems().stream()
                 .map(item -> new ReservedStock(item.getProductId(), item.getQuantity()))
                 .toList();
         compensateStock(toRelease);
 
-        return OrderResponse.from(saved);
+        return OrderResponse.from(refreshed);
     }
 
     public OrderResponse updateOrderStatus(Long orderId, OrderStatus newStatus) {
         Order order = findOrderWithItems(orderId);
         OrderStatus current = order.getStatus();
-        if (current == OrderStatus.CANCELLED && newStatus != OrderStatus.CANCELLED) {
-            throw new InvalidOrderStateException("Cannot change status of a cancelled order");
+        if (current == newStatus) {
+            return OrderResponse.from(order);
         }
-        if (current == OrderStatus.DELIVERED && newStatus != OrderStatus.DELIVERED) {
-            throw new InvalidOrderStateException("Cannot change status of a delivered order");
+        if (!ALLOWED_TRANSITIONS.getOrDefault(current, Set.of()).contains(newStatus)) {
+            throw new InvalidOrderStateException(
+                    "Invalid status transition from " + current + " to " + newStatus
+            );
         }
 
-        order.setStatus(newStatus);
-        Order saved = orderRepository.save(order);
+        int updated = orderRepository.compareAndSwapStatus(orderId, current, newStatus, Instant.now());
+        if (updated == 0) {
+            throw new InvalidOrderStateException("Order state changed concurrently. Please refresh and try again.");
+        }
 
-        if (current != OrderStatus.CANCELLED && newStatus == OrderStatus.CANCELLED) {
-            List<ReservedStock> toRelease = saved.getItems().stream()
+        Order refreshed = findOrderWithItems(orderId);
+        if (newStatus == OrderStatus.CANCELLED) {
+            if (refreshed.getPaymentStatus() == PaymentStatus.SUCCESS) {
+                refreshed.setPaymentStatus(PaymentStatus.REFUNDED);
+                refreshed = orderRepository.save(refreshed);
+            }
+            List<ReservedStock> toRelease = refreshed.getItems().stream()
                     .map(item -> new ReservedStock(item.getProductId(), item.getQuantity()))
                     .toList();
             compensateStock(toRelease);
         }
-        return OrderResponse.from(saved);
+        return OrderResponse.from(refreshed);
     }
 
     @Transactional
     public OrderResponse updatePaymentStatus(Long orderId, PaymentStatus paymentStatus) {
         Order order = findOrderWithItems(orderId);
-        if (order.getStatus() == OrderStatus.CANCELLED) {
+        if (order.getStatus() == OrderStatus.CANCELLED && paymentStatus != PaymentStatus.REFUNDED) {
             throw new InvalidOrderStateException("Cannot record payment for a cancelled order");
         }
         order.setPaymentStatus(paymentStatus);

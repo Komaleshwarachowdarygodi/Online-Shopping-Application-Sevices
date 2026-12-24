@@ -43,6 +43,9 @@ class OrderServiceTest {
     @Mock
     private ProductClient productClient;
 
+    @Mock
+    private CouponService couponService;
+
     @InjectMocks
     private OrderService orderService;
 

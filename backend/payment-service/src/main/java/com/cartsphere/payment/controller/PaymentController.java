@@ -59,6 +59,25 @@ public class PaymentController {
         ));
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<PaymentResponse>> getPaymentById(
+            Authentication authentication,
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Payment retrieved successfully",
+                paymentService.getPaymentById(parseUserId(authentication), isAdmin(authentication), id)
+        ));
+    }
+
+    @PostMapping("/{id}/refund")
+    public ResponseEntity<ApiResponse<PaymentResponse>> refundPayment(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Simulated payment refunded successfully",
+                paymentService.refundPayment(id)
+        ));
+    }
+
     @GetMapping
     public ResponseEntity<ApiResponse<List<PaymentResponse>>> getAllPayments() {
         return ResponseEntity.ok(ApiResponse.ok("All payments retrieved successfully", paymentService.getAllPayments()));

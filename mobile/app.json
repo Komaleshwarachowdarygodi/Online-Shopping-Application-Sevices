@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "CartSphere",
+    "slug": "cartsphere",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#12151B",
+    "splash": {
+      "backgroundColor": "#12151B",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.cartsphere.app"
+    },
+    "android": {
+      "package": "com.cartsphere.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#12151B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "df90ef18-fab8-4e79-a8a9-27e2d306f03e"
+      }
+    }
+  }
+}

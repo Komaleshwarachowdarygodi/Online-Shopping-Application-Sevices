@@ -4,28 +4,43 @@
 
 @layer base {
   html {
-    background-color: #12151B;
+    background-color: #0E1116;
     color: #F8FAFC;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     color-scheme: dark;
+    scroll-behavior: smooth;
   }
 
   body {
     min-height: 100vh;
     background:
-      radial-gradient(circle at 15% 0%, rgba(245, 213, 30, 0.06), transparent 40%),
-      radial-gradient(circle at 85% 15%, rgba(39, 56, 75, 0.35), transparent 42%),
-      #12151B;
+      radial-gradient(ellipse 65% 40% at 15% -5%, rgba(245, 213, 30, 0.08), transparent 60%),
+      radial-gradient(ellipse 55% 45% at 88% 12%, rgba(45, 70, 99, 0.35), transparent 62%),
+      #0E1116;
   }
 }
 
 @layer components {
   .cs-card {
-    @apply rounded-2xl border border-border-subtle bg-surface shadow-card;
+    @apply rounded-2xl border border-border-subtle/90 bg-surface/95 shadow-card backdrop-blur-sm;
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
+      0 20px 50px -24px rgba(0, 0, 0, 0.8);
   }
 
   .cs-card-elevated {
     @apply rounded-2xl border border-border-subtle bg-surface-elevated shadow-card;
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.06),
+      0 24px 60px -28px rgba(0, 0, 0, 0.85);
+  }
+
+  .cs-hero-grid {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse 80% 75% at 50% 35%, black 35%, transparent 100%);
   }
 
   .cs-input {
@@ -37,11 +52,11 @@
   }
 
   .cs-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-gold px-6 py-3 text-sm font-bold text-gold-ink transition-all duration-200 hover:bg-gold-hover hover:shadow-gold active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-gold px-6 py-3 text-sm font-bold text-gold-ink transition-all duration-200 hover:-translate-y-0.5 hover:bg-gold-hover hover:shadow-gold active:translate-y-0 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:hover:translate-y-0;
   }
 
   .cs-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-border-subtle bg-surface-elevated/80 px-6 py-3 text-sm font-semibold text-slate-100 transition-all duration-200 hover:border-slate-500 hover:bg-input-bg disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-border-subtle bg-surface-elevated/80 px-6 py-3 text-sm font-semibold text-slate-100 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-500 hover:bg-input-bg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0;
   }
 
   .cs-btn-danger {
@@ -51,6 +66,35 @@
   .cs-badge {
     @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold;
   }
+
+  .cs-skeleton {
+    background: linear-gradient(90deg, #1C2129 25%, #272E3B 50%, #1C2129 75%);
+    background-size: 200% 100%;
+    animation: cs-shimmer 1.5s ease-in-out infinite;
+  }
+}
+
+@keyframes cs-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes cs-slide-in-right {
+  from { transform: translateX(100%); opacity: 0.6; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.animate-slide-in-right {
+  animation: cs-slide-in-right 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes cs-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-up {
+  animation: cs-fade-up 0.38s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Custom sleek scrollbar */
@@ -60,7 +104,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #12151B;
+  background: #0E1116;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -69,5 +113,5 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3F4B5E;
+  background: #475569;
 }

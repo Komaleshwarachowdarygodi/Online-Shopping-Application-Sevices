@@ -1,16 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CreditCard, Loader2, MapPin, Phone, XCircle } from 'lucide-react';
+import { ArrowLeft, CreditCard, FileDown, Loader2, MapPin, Phone, XCircle } from 'lucide-react';
 import { api, extractErrorMessage, formatCurrency, formatDate } from '../api/client';
 import type { ApiResponse, Order, Payment } from '../types';
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/StatusBadge';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { openPrintableInvoice } from '../utils/invoice';
 
 const TIMELINE = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'] as const;
 
 export const OrderDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const { showToast } = useToast();
 
   const [order, setOrder] = useState<Order | null>(null);
@@ -87,6 +90,16 @@ export const OrderDetailPage: React.FC = () => {
             <p className="mt-1 text-xs text-slate-400">Placed on {formatDate(order.createdAt)}</p>
           </div>
           <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                const ok = openPrintableInvoice(order, payments, user?.fullName, user?.email);
+                if (!ok) showToast('Allow pop-ups to open the printable PDF invoice.', 'error');
+              }}
+              className="cs-btn-secondary py-2.5 px-4 text-xs"
+            >
+              <FileDown className="h-4 w-4 text-gold" /> Invoice (PDF)
+            </button>
             {canPay && (
               <Link to={`/payment/${order.id}`} className="cs-btn-primary py-2.5 text-xs">
                 <CreditCard className="h-4 w-4" /> Pay Now
@@ -134,9 +147,17 @@ export const OrderDetailPage: React.FC = () => {
               </div>
             ))}
           </div>
-          <div className="flex justify-end pt-2 text-lg font-bold text-white">
-            <span>Total: </span>
-            <span className="ml-2 font-display text-gold tabular-nums">{formatCurrency(order.totalAmount)}</span>
+          <div className="flex flex-col items-end gap-1 pt-2 text-sm">
+            {order.discountAmount > 0 && (
+              <p className="text-emerald-300">
+                Promo ({order.couponCode}):{' '}
+                <span className="font-bold tabular-nums">-{formatCurrency(order.discountAmount)}</span>
+              </p>
+            )}
+            <div className="text-lg font-bold text-white">
+              <span>Total: </span>
+              <span className="ml-2 font-display text-gold tabular-nums">{formatCurrency(order.totalAmount)}</span>
+            </div>
           </div>
         </div>
 

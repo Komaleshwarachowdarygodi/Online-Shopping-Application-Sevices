@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Package, ShoppingBag, Users } from 'lucide-react';
+import { CreditCard, LayoutDashboard, Package, ShoppingBag, Tag, Users } from 'lucide-react';
 
 export const AdminLayout: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({
   title,
@@ -31,6 +31,12 @@ export const AdminLayout: React.FC<{ title: string; subtitle: string; children: 
           </NavLink>
           <NavLink to="/admin/orders" className={linkClass}>
             <Package className="h-3.5 w-3.5" /> Orders
+          </NavLink>
+          <NavLink to="/admin/payments" className={linkClass}>
+            <CreditCard className="h-3.5 w-3.5" /> Payments
+          </NavLink>
+          <NavLink to="/admin/coupons" className={linkClass}>
+            <Tag className="h-3.5 w-3.5" /> Coupons
           </NavLink>
           <NavLink to="/admin/users" className={linkClass}>
             <Users className="h-3.5 w-3.5" /> Users

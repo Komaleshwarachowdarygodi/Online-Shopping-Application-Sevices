@@ -18,6 +18,7 @@ export const PaymentStatusBadge: React.FC<{ status: PaymentStatus }> = ({ status
     PENDING: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
     SUCCESS: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
     FAILED: 'border-red-500/40 bg-red-500/10 text-red-300',
+    REFUNDED: 'border-sky-500/40 bg-sky-500/10 text-sky-300',
   };
   return <span className={`cs-badge ${map[status]}`}>{status}</span>;
 };

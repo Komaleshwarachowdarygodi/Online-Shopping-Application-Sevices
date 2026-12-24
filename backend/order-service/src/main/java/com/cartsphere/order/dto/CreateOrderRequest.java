@@ -18,6 +18,12 @@ public record CreateOrderRequest(
 
         @NotBlank(message = "Shipping phone is required")
         @Size(max = 20, message = "Shipping phone must not exceed 20 characters")
-        String shippingPhone
+        String shippingPhone,
+
+        @Size(max = 32, message = "Coupon code must not exceed 32 characters")
+        String couponCode
 ) {
+    public CreateOrderRequest(List<OrderItemRequest> items, String shippingAddress, String shippingPhone) {
+        this(items, shippingAddress, shippingPhone, null);
+    }
 }

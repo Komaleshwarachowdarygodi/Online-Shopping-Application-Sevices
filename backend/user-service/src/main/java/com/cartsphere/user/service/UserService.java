@@ -108,11 +108,24 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public List<UserResponse> getAllUsers() {
-        return userRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
-                .stream()
-                .map(UserResponse::from)
-                .toList();
+    public List<UserResponse> getAllUsers(String search) {
+        List<User> users;
+        if (search != null && !search.isBlank()) {
+            String trimmed = search.trim();
+            users = userRepository.findByFullNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrderByCreatedAtDesc(trimmed, trimmed);
+        } else {
+            users = userRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"));
+        }
+        return users.stream().map(UserResponse::from).toList();
+    }
+
+    @Transactional
+    public void deleteUser(Long actorUserId, Long targetUserId) {
+        if (actorUserId.equals(targetUserId)) {
+            throw new IllegalArgumentException("You cannot delete your own account");
+        }
+        User user = findEntityById(targetUserId);
+        userRepository.delete(user);
     }
 
     @Transactional
