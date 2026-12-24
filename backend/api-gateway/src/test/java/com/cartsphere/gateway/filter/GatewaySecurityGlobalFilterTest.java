@@ -102,4 +102,22 @@ class GatewaySecurityGlobalFilterTest {
         StepVerifier.create(filter.filter(authed, chain)).verifyComplete();
         assertThat(chainCalled.get()).isTrue();
     }
+
+    @Test
+    void allowsOptionsPreflightWithoutJwtToken() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.options("/api/orders")
+                        .header(HttpHeaders.ORIGIN, "https://online-shopping-application-sevices.vercel.app")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                        .build()
+        );
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
+        StepVerifier.create(filter.filter(exchange, ex -> {
+            chainCalled.set(true);
+            return Mono.empty();
+        })).verifyComplete();
+
+        assertThat(chainCalled.get()).isTrue();
+        assertThat(exchange.getResponse().getStatusCode()).isNull();
+    }
 }
