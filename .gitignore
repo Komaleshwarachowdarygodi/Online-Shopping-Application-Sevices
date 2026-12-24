@@ -45,3 +45,8 @@ desktop.ini
 # Docker volumes / local temp
 mysql-data/
 tmp/
+
+# Local admin password reset helpers (never commit)
+backend/user-service/reset-admin-passwords.sql
+backend/user-service/BCryptResetHelper.java
+backend/user-service/classpath.txt

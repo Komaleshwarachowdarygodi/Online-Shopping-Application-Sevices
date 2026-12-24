@@ -1,6 +1,11 @@
 # ==============================================================================
 # CartSphere Cloud Deployment Blueprint for Render (5 Docker Web Services)
-# Free-tier optimized: EUREKA_CLIENT_ENABLED=false + low-RAM JVM flags.
+# Zero-budget / free-tier optimized:
+#   - EUREKA_CLIENT_ENABLED=false (direct HTTPS service URLs; no discovery-server)
+#   - Low-RAM JVM flags + capped HikariCP pools for 512 MB RAM containers
+#   - Cold-start-safe Gateway & OpenFeign timeouts
+#   - JPA_DDL_AUTO=none so Hibernate never alters live TiDB ENUM/TIMESTAMP columns
+#   - Admin bootstrap intentionally omitted to preserve existing ADMIN accounts
 # No secrets are stored in this file — Render prompts for every `sync: false` key.
 # ==============================================================================
 
@@ -16,11 +21,21 @@ services:
       - key: PORT
         value: "8081"
       - key: JAVA_TOOL_OPTIONS
-        value: "-XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC -Xss512k"
+        value: "-XX:MaxRAMPercentage=50.0 -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -Xss512k"
       - key: EUREKA_CLIENT_ENABLED
         value: "false"
       - key: JPA_DDL_AUTO
-        value: "update"
+        value: "none"
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "3"
+      - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
+        value: "1"
+      - key: SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT
+        value: "60000"
+      - key: SPRING_DATASOURCE_HIKARI_MAX_LIFETIME
+        value: "300000"
+      - key: SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT
+        value: "20000"
       - key: USER_DB_URL
         sync: false
       - key: DB_USERNAME
@@ -29,12 +44,6 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
-      - key: ADMIN_BOOTSTRAP_EMAIL
-        sync: false
-      - key: ADMIN_BOOTSTRAP_PASSWORD
-        sync: false
-      - key: ADMIN_BOOTSTRAP_NAME
-        value: "CartSphere Admin"
 
   - type: web
     name: cartsphere-product-service
@@ -47,11 +56,21 @@ services:
       - key: PORT
         value: "8082"
       - key: JAVA_TOOL_OPTIONS
-        value: "-XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC -Xss512k"
+        value: "-XX:MaxRAMPercentage=50.0 -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -Xss512k"
       - key: EUREKA_CLIENT_ENABLED
         value: "false"
       - key: JPA_DDL_AUTO
-        value: "update"
+        value: "none"
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "3"
+      - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
+        value: "1"
+      - key: SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT
+        value: "60000"
+      - key: SPRING_DATASOURCE_HIKARI_MAX_LIFETIME
+        value: "300000"
+      - key: SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT
+        value: "20000"
       - key: PRODUCT_DB_URL
         sync: false
       - key: DB_USERNAME
@@ -74,11 +93,25 @@ services:
       - key: PORT
         value: "8083"
       - key: JAVA_TOOL_OPTIONS
-        value: "-XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC -Xss512k"
+        value: "-XX:MaxRAMPercentage=50.0 -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -Xss512k"
       - key: EUREKA_CLIENT_ENABLED
         value: "false"
       - key: JPA_DDL_AUTO
-        value: "update"
+        value: "none"
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "3"
+      - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
+        value: "1"
+      - key: SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT
+        value: "60000"
+      - key: SPRING_DATASOURCE_HIKARI_MAX_LIFETIME
+        value: "300000"
+      - key: SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT
+        value: "20000"
+      - key: SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_DEFAULT_CONNECT_TIMEOUT
+        value: "15000"
+      - key: SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_DEFAULT_READ_TIMEOUT
+        value: "90000"
       - key: ORDER_DB_URL
         sync: false
       - key: DB_USERNAME
@@ -103,11 +136,25 @@ services:
       - key: PORT
         value: "8084"
       - key: JAVA_TOOL_OPTIONS
-        value: "-XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC -Xss512k"
+        value: "-XX:MaxRAMPercentage=50.0 -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -Xss512k"
       - key: EUREKA_CLIENT_ENABLED
         value: "false"
       - key: JPA_DDL_AUTO
-        value: "update"
+        value: "none"
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "3"
+      - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
+        value: "1"
+      - key: SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT
+        value: "60000"
+      - key: SPRING_DATASOURCE_HIKARI_MAX_LIFETIME
+        value: "300000"
+      - key: SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT
+        value: "20000"
+      - key: SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_DEFAULT_CONNECT_TIMEOUT
+        value: "15000"
+      - key: SPRING_CLOUD_OPENFEIGN_CLIENT_CONFIG_DEFAULT_READ_TIMEOUT
+        value: "90000"
       - key: PAYMENT_DB_URL
         sync: false
       - key: DB_USERNAME
@@ -132,9 +179,15 @@ services:
       - key: PORT
         value: "8080"
       - key: JAVA_TOOL_OPTIONS
-        value: "-XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC -Xss512k"
+        value: "-XX:MaxRAMPercentage=50.0 -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -Xss512k"
       - key: EUREKA_CLIENT_ENABLED
         value: "false"
+      - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+        value: "health,info"
+      - key: SPRING_CLOUD_GATEWAY_HTTPCLIENT_CONNECT_TIMEOUT
+        value: "15000"
+      - key: SPRING_CLOUD_GATEWAY_HTTPCLIENT_RESPONSE_TIMEOUT
+        value: "90s"
       - key: JWT_SECRET
         sync: false
       - key: USER_SERVICE_URI

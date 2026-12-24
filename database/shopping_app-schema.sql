@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS orders (
     order_number VARCHAR(40) NOT NULL,
     user_id BIGINT NOT NULL,
     total_amount DECIMAL(12, 2) NOT NULL,
+    coupon_code VARCHAR(32) NULL,
+    discount_amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
     status ENUM('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED') NOT NULL DEFAULT 'PENDING',
     payment_status ENUM('PENDING', 'SUCCESS', 'FAILED', 'REFUNDED') NOT NULL DEFAULT 'PENDING',
     shipping_address VARCHAR(500) NOT NULL,
