@@ -19,6 +19,7 @@ public class CorsConfig {
     ) {
         List<String> origins = Arrays.stream(allowedOriginsCsv.split(","))
                 .map(String::trim)
+                .map(s -> s.replaceAll("/+$", ""))
                 .filter(s -> !s.isEmpty())
                 .toList();
 

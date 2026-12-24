@@ -136,6 +136,9 @@ public class GatewaySecurityGlobalFilter implements GlobalFilter, Ordered {
         if (HttpMethod.GET.equals(method) && path.equals("/api/orders/coupons/active")) {
             return true;
         }
+        if (HttpMethod.GET.equals(method) && path.equals("/api/products/low-stock")) {
+            return false;
+        }
         return HttpMethod.GET.equals(method) && (path.equals("/api/products") || path.startsWith("/api/products/"));
     }
 

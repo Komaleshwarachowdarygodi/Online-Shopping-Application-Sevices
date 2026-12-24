@@ -1,14 +1,14 @@
 import axios, { AxiosError } from 'axios';
 import type { ApiResponse } from '../types';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '';
+const API_BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').trim().replace(/\/+$/, '');
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  timeout: 60000,
 });
 
 api.interceptors.request.use((config) => {
@@ -45,10 +45,10 @@ export function extractErrorMessage(error: unknown, fallback = 'Something went w
       return payload.message;
     }
     if (error.code === 'ECONNABORTED') {
-      return 'Request timed out. Please check if the backend services are running.';
+      return 'Request timed out. Free-tier servers can take ~45s to wake up — please retry.';
     }
     if (!error.response) {
-      return 'Cannot reach the CartSphere API Gateway. Make sure backend services are running on port 8080.';
+      return 'Cannot reach the CartSphere API Gateway. If hosted on a free tier, wait ~30s for wake-up and try again.';
     }
   }
   if (error instanceof Error && error.message) {
